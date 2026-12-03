@@ -1,6 +1,6 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // SigmaOS - System Tools Suite
-// Inspired by Linux Mint Tools (mintbackup, mintupdate, mintinstall, driver manager, system reports)
+// SigmaOS-native component
 // Provides backup, update, software management, driver management, and system diagnostics
 
 
