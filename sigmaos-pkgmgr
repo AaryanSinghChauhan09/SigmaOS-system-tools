@@ -32,7 +32,7 @@ USAGE
   sigmaos-pkgmgr check                Verify package database integrity
 
 BACKENDS
-  Official: pacman
+  Official: sigmaos-pacman → pacman
   AUR:      yay (preferred) → paru → makepkg fallback
 EOF
 }
@@ -47,9 +47,47 @@ for h in yay paru; do
 done
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
+# pm() translates pacman-style invocations to sigmaos-pacman when it is
+# on PATH, falling back to system pacman otherwise. Mutating operations
+# are run under sudo (callers do not prefix sudo themselves).
+pm() {
+  local op="${1:-}"; shift || true
+  local need_sudo=0
+  case "$op" in
+    -S|-R*|-D*|-Syu|-Su|-Syyu|-Sc|-Scc) need_sudo=1 ;;
+  esac
+  if ! command -v sigmaos-pacman >/dev/null 2>&1; then
+    if [ "$need_sudo" = 1 ]; then command sudo pacman "$op" "$@"; else command pacman "$op" "$@"; fi
+    return
+  fi
+  case "$op" in
+    -Syu|-Su|-Syyu) sudo sigmaos-pacman update ;;
+    -Ss)            sigmaos-pacman search "$@" ;;
+    -Si)            sigmaos-pacman info "$@" ;;
+    -S)
+      local a=() x
+      for x in "$@"; do
+        case "$x" in --needed|--noconfirm|--ask) ;; *) a+=("$x");; esac
+      done
+      sudo sigmaos-pacman install "${a[@]}" ;;
+    -Rns|-Rsn|-Rs)  sudo sigmaos-pacman removedeps "$@" ;;
+    -R)             sudo sigmaos-pacman remove "$@" ;;
+    -Qe)            sigmaos-pacman explicit ;;
+    -Qd)            sigmaos-pacman deps ;;
+    -Qm)            sigmaos-pacman foreign ;;
+    -Qdt|-Qtd)      sigmaos-pacman orphans ;;
+    -Qi)            sigmaos-pacman qi "$@" ;;
+    -Qq|-Q)         sigmaos-pacman list ;;
+    -Qu)            sigmaos-pacman checkupdates ;;
+    -Sc|-Scc)       sudo sigmaos-pacman clean ;;
+    -Dk)            sudo sigmaos-pacman verify ;;
+    *)              if [ "$need_sudo" = 1 ]; then command sudo pacman "$op" "$@"; else command pacman "$op" "$@"; fi ;;
+  esac
+}
+
 need_pacman() {
-  if ! command -v pacman &>/dev/null; then
-    err "pacman not found. sigmaos-pkgmgr requires Arch Linux."
+  if ! command -v pacman &>/dev/null && ! command -v sigmaos-pacman &>/dev/null; then
+    err "no package manager found. sigmaos-pkgmgr requires sigmaos-pacman or pacman."
     exit 1
   fi
 }
@@ -61,20 +99,20 @@ pkg_install() {
     "$AUR_HELPER" -S --needed "$@"
   else
     info "Installing via pacman: $*"
-    sudo pacman -S --needed "$@"
+    pm -S --needed "$@"
   fi
 }
 
 pkg_remove() {
   need_pacman
   info "Removing: $*"
-  sudo pacman -Rs "$@"
+  pm -Rs "$@"
 }
 
 pkg_search() {
   need_pacman
   info "Searching official repos: $*"
-  pacman -Ss "$@" || true
+  pm -Ss "$@" || true
   if [ -n "$AUR_HELPER" ]; then
     echo ""
     info "Searching AUR: $*"
@@ -88,7 +126,7 @@ pkg_update() {
   if [ -n "$AUR_HELPER" ]; then
     "$AUR_HELPER" -Syu
   else
-    sudo pacman -Syu
+    pm -Syu
   fi
   success "System updated"
 }
@@ -96,13 +134,13 @@ pkg_update() {
 pkg_list() {
   need_pacman
   info "Explicitly installed packages:"
-  pacman -Qe | column -t
+  pm -Qe | column -t
 }
 
 pkg_info() {
   need_pacman
   info "Package info: $1"
-  pacman -Qi "$1" 2>/dev/null || pacman -Si "$1" 2>/dev/null || {
+  pm -Qi "$1" 2>/dev/null || pm -Si "$1" 2>/dev/null || {
     [ -n "$AUR_HELPER" ] && "$AUR_HELPER" -Si "$1" || err "Package not found: $1"
   }
 }
@@ -114,7 +152,7 @@ pkg_clean() {
     sudo paccache -r -k2
     sudo paccache -ruk0
   else
-    sudo pacman -Sc --noconfirm
+    pm -Sc --noconfirm
   fi
   success "Cache cleaned"
 }
@@ -131,7 +169,7 @@ pkg_aur() {
 pkg_orphans() {
   need_pacman
   local orphans
-  orphans=$(pacman -Qdt 2>/dev/null) || true
+  orphans=$(pm -Qdt 2>/dev/null) || true
   if [ -z "$orphans" ]; then
     success "No orphaned packages found ✓"
   else
@@ -139,7 +177,7 @@ pkg_orphans() {
     echo ""
     read -r -p "Remove all orphans? [y/N] " confirm
     if [[ "${confirm,,}" == "y" ]]; then
-      sudo pacman -Rs $(pacman -Qdtq)
+      pm -Rs $(pm -Qdtq)
       success "Orphans removed"
     fi
   fi
@@ -148,7 +186,7 @@ pkg_orphans() {
 pkg_check() {
   need_pacman
   info "Checking package database integrity..."
-  sudo pacman -Dk 2>&1 | head -20
+  pm -Dk 2>&1 | head -20
   if command -v paccheck &>/dev/null; then
     paccheck --md5sum --quiet 2>&1 | head -20
   fi
