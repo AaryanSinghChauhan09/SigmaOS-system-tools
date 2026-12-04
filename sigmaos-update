@@ -76,14 +76,16 @@ update_packages() {
     return 0
   fi
 
-  if command -v pacman &>/dev/null; then
-    info "Using pacman (Arch-based system)"
-    # Root (systemd timer) runs pacman directly; users go through sudo.
-    local PM="pacman"; [ "$(id -u)" -ne 0 ] && PM="sudo pacman"
+  if command -v sigmaos-pacman &>/dev/null || command -v pacman &>/dev/null; then
+    local PM="sigmaos-pacman"
+    command -v sigmaos-pacman &>/dev/null || PM="pacman"
+    info "Using ${PM##*/} (Arch-based system)"
+    # Root (systemd timer) runs the PM directly; users go through sudo.
+    [ "$(id -u)" -ne 0 ] && PM="sudo $PM"
     if $PM -Syu --noconfirm 2>&1; then
-      success "pacman upgrade complete"
+      success "${PM##*/} upgrade complete"
     else
-      err "pacman upgrade failed (continuing)"
+      err "${PM##*/} upgrade failed (continuing)"
       ERRORS=$((ERRORS + 1))
     fi
   elif command -v apt &>/dev/null; then
