@@ -40,7 +40,9 @@ fi
 
 # Packages (graceful fallback)
 PKG_COUNT="unknown"
-if command -v pacman &>/dev/null; then
+if command -v sigmaos-pacman &>/dev/null; then
+  PKG_COUNT=$(sigmaos-pacman list 2>/dev/null | wc -l || echo "?")
+elif command -v pacman &>/dev/null; then
   PKG_COUNT=$(pacman -Q 2>/dev/null | wc -l || echo "?")
 elif command -v dpkg &>/dev/null; then
   PKG_COUNT=$(dpkg -l 2>/dev/null | grep -c '^ii' || echo "?")
