@@ -3,14 +3,9 @@
 //! Provides comprehensive system utilities SigmaOS-native component
 //! Supports system monitoring, cleanup, maintenance, and user-friendly tools.
 
-
 extern crate alloc;
 
-use alloc::{
-    collections::BTreeMap,
-    string::{String, ToString},
-    vec::Vec,
-};
+use alloc::{collections::BTreeMap, string::String, vec::Vec};
 
 /// Tool category
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -312,7 +307,7 @@ mod tests {
 
     #[test]
     fn test_maintenance_task_due() {
-        let mut task = MaintenanceTask::new(
+        let task = MaintenanceTask::new(
             "task1".to_string(),
             "Test".to_string(),
             "Test task".to_string(),

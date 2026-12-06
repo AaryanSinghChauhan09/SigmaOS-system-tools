@@ -3,7 +3,6 @@
 // SigmaOS-native component
 // Provides backup, update, software management, driver management, and system diagnostics
 
-
 extern crate alloc;
 use alloc::collections::BTreeMap;
 use alloc::string::{String, ToString};
@@ -619,7 +618,7 @@ fn contains_ignore_case(haystack: &str, needle: &str) -> bool {
             window
                 .iter()
                 .zip(n_bytes.iter())
-                .all(|(h, n)| h.to_ascii_lowercase() == n.to_ascii_lowercase())
+                .all(|(h, n)| h.eq_ignore_ascii_case(n))
         })
     } else {
         haystack.to_lowercase().contains(&needle.to_lowercase())
