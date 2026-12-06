@@ -1,9 +1,10 @@
 #!/bin/bash
+set -u
 # sigmaos-cmd-present - SigmaOS command presence checker
 # SigmaOS command availability inspector.
 # Returns 0 if the command is available, 1 otherwise.
 
-if command -v "$1" >/dev/null 2>&1; then
+if command -v "${1:-}" >/dev/null 2>&1; then
   exit 0
 else
   exit 1
