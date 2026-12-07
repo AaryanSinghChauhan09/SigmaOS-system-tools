@@ -52,7 +52,6 @@ shift 2>/dev/null || true
 case "$cmd" in
   list)
     echo -e "\n${BOLD}${CYAN}  SigmaOS Supported Coding Agents (Omarchy 4+ Parity)${RESET}\n"
-    local def
     def=$(get_default_agent)
     for entry in "${AGENTS[@]}"; do
       name="${entry%%:*}"
@@ -79,7 +78,7 @@ case "$cmd" in
     ;;
 
   menu)
-    local choices=""
+    choices=""
     for entry in "${AGENTS[@]}"; do
       name="${entry%%:*}"
       desc="${entry#*:}"
