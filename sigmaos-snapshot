@@ -81,6 +81,9 @@ ensure_snapshot_dir() {
 # ── 1. Create Snapshot ───────────────────────────────────────────────────────
 cmd_create() {
   local desc="${1:-manual}"
+  # desc becomes part of snap_name → filesystem path. Sanitize to safe charset.
+  desc="$(printf '%s' "$desc" | tr -cd 'a-zA-Z0-9_.-')"
+  [[ -z "$desc" ]] && desc="manual"
   local rw_flag="-r" # Read-only by default for safety
   if [[ "${2:-}" == "--read-write" || "${2:-}" == "--rw" ]]; then
     rw_flag=""
@@ -95,11 +98,10 @@ cmd_create() {
 
   if is_btrfs_root; then
     ensure_snapshot_dir
-    local cmd="btrfs subvolume snapshot $rw_flag / $target_path"
     if [[ $EUID -eq 0 ]]; then
-      $cmd
+      btrfs subvolume snapshot $rw_flag / "$target_path"
     else
-      sudo $cmd
+      sudo btrfs subvolume snapshot $rw_flag / "$target_path"
     fi
     success "Snapshot created at: $target_path"
   else
