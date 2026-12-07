@@ -29,6 +29,10 @@ err()     { echo -e "${RED}[snapshot]${RESET} $*" >&2; }
 
 # Default configuration
 SNAPSHOT_DIR="/.snapshots"
+
+valid_target() {
+  [[ "$1" =~ ^[a-zA-Z0-9._-]+$ ]] || { err "Invalid snapshot name: $1"; return 1; }
+}
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/sigmaos/snapshots"
 mkdir -p "$STATE_DIR"
 
@@ -194,6 +198,7 @@ cmd_rollback() {
     err "Target snapshot required. Run 'sigmaos-snapshot list' to view available."
     exit 1
   fi
+  valid_target "$target" || exit 1
 
   info "Initiating rollback verification for: ${BOLD}$target${RESET}"
 
@@ -235,6 +240,7 @@ cmd_delete() {
     err "Snapshot name required. Run 'sigmaos-snapshot list' to view available."
     exit 1
   fi
+  valid_target "$target" || exit 1
 
   if is_btrfs_root; then
     local snap_path="$SNAPSHOT_DIR/$target"
@@ -267,6 +273,7 @@ cmd_diff() {
     err "Snapshot name required. Run 'sigmaos-snapshot list' to view available."
     exit 1
   fi
+  valid_target "$target" || exit 1
 
   if is_btrfs_root; then
     local snap_path="$SNAPSHOT_DIR/$target"
