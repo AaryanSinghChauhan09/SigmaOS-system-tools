@@ -78,7 +78,8 @@ case "$cmd" in
         elif command -v pacman &>/dev/null; then
           sudo pacman -S --needed ollama
         else
-          curl -fsSL https://ollama.com/install.sh | sh
+          err "No package manager found; refusing curl|sh install. Install ollama via your distro packages first."
+          return 1
         fi
         success "Ollama installed. Enable with: sudo systemctl enable --now ollama"
         ;;
