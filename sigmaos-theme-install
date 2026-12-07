@@ -130,8 +130,13 @@ install_theme() {
   echo -e "  Apply with: ${CYAN}sigmaos-theme $name${RESET}"
 }
 
+valid_theme_name() {
+  [[ "$1" =~ ^[a-zA-Z0-9._-]+$ ]] || { echo -e "${RED}Error:${RESET} Invalid theme name: $1"; exit 1; }
+}
+
 remove_theme() {
   local name="$1"
+  valid_theme_name "$name"
   local dest="$THEME_DIR/$name.json"
   if [[ ! -f "$dest" ]]; then
     echo -e "${RED}Error:${RESET} Theme '$name' is not installed."
@@ -143,6 +148,7 @@ remove_theme() {
 
 preview_theme() {
   local name="$1"
+  valid_theme_name "$name"
   echo -e "${BOLD}${CYAN}=== Preview: $name ===${RESET}"
   local dest="$THEME_DIR/$name.json"
   if [[ -f "$dest" ]]; then
