@@ -115,15 +115,14 @@ install_theme() {
   local dest="$THEME_DIR/$name.json"
 
   echo -e "${CYAN}→ Downloading${RESET} $name..."
-  if command -v curl &>/dev/null; then
-    curl -fsSL "$url" -o "$dest" || {
-      # Network unavailable — create a placeholder with attribution
-      echo -e "${YELLOW}⚠  Download failed (no network). Creating placeholder.${RESET}"
-      echo '{"colors":{"color0":"#1a1b26"},"theme":"'"$name"'","source":"'"$url"'"}' > "$dest"
-    }
-  else
-    echo -e "${YELLOW}⚠  curl not available. Creating placeholder.${RESET}"
-    echo '{"colors":{"color0":"#1a1b26"},"theme":"'"$name"'","source":"'"$url"'"}' > "$dest"
+  if ! command -v curl &>/dev/null; then
+    echo -e "${RED}Error:${RESET} curl not available; cannot download theme '$name'."
+    exit 1
+  fi
+  if ! curl -fsSL "$url" -o "$dest"; then
+    rm -f "$dest"
+    echo -e "${RED}Error:${RESET} Download failed for '$name' ($url). Check your network and retry."
+    exit 1
   fi
 
   echo -e "${GREEN}✓ Installed:${RESET} $name → $dest"
