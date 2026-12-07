@@ -141,25 +141,29 @@ pcr_info() {
   tpm2_pcrread 2>/dev/null | sed 's/^/  /' || echo "  (TPM unavailable)"
 }
 
+tpm_ctx() { mktemp "${TMPDIR:-/tmp}/sigmaos_tpm.XXXXXX.ctx"; }
+
 seal_secret() {
   local file="${1:?Usage: sigmaos-tpm seal <file>}"
   require_cmd "tpm2_createprimary" "tpm2-tools"
   local sealed_file="${file}.sealed"
+  local pctx; pctx="$(tpm_ctx)"
   echo -e "${CYAN}→ Sealing${RESET} $file to current PCR 0+7 state..."
-  tpm2_createprimary -C e -c /tmp/sigma_tpm_primary.ctx
-  tpm2_create -C /tmp/sigma_tpm_primary.ctx -i "$file" -u "${sealed_file}.pub" -r "${sealed_file}.priv" \
+  tpm2_createprimary -C e -c "$pctx"
+  tpm2_create -C "$pctx" -i "$file" -u "${sealed_file}.pub" -r "${sealed_file}.priv" \
     -L "pcr:sha256:0,7" 2>/dev/null
-  rm -f /tmp/sigma_tpm_primary.ctx
+  rm -f "$pctx"
   echo -e "${GREEN}✓ Sealed:${RESET} ${sealed_file}.{pub,priv}"
 }
 
 unseal_secret() {
   local file="${1:?Usage: sigmaos-tpm unseal <file>}"
   require_cmd "tpm2_unseal" "tpm2-tools"
-  tpm2_createprimary -C e -c /tmp/sigma_tpm_primary.ctx
-  tpm2_load -C /tmp/sigma_tpm_primary.ctx -u "${file}.pub" -r "${file}.priv" -c /tmp/sigma_tpm_obj.ctx
-  tpm2_unseal -c /tmp/sigma_tpm_obj.ctx
-  rm -f /tmp/sigma_tpm_primary.ctx /tmp/sigma_tpm_obj.ctx
+  local pctx octx; pctx="$(tpm_ctx)"; octx="$(tpm_ctx)"
+  tpm2_createprimary -C e -c "$pctx"
+  tpm2_load -C "$pctx" -u "${file}.pub" -r "${file}.priv" -c "$octx"
+  tpm2_unseal -c "$octx"
+  rm -f "$pctx" "$octx"
 }
 
 cmd="${1:-status}"

@@ -19,7 +19,7 @@ success() { echo -e "${GREEN}[recorder]${RESET} $*"; }
 warn()    { echo -e "${YELLOW}[recorder]${RESET} $*"; }
 err()     { echo -e "${RED}[recorder]${RESET} $*" >&2; }
 
-PID_FILE="/tmp/sigmaos_screenrecord.pid"
+PID_FILE="${XDG_RUNTIME_DIR:-/tmp}/sigmaos_screenrecord.pid"
 VIDEOS_DIR="${XDG_VIDEOS_DIR:-$HOME/Videos}/Recordings"
 mkdir -p "$VIDEOS_DIR"
 
