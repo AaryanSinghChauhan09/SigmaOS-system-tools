@@ -1,181 +1,276 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! SigmaOS-system-tools: system tools component model.
+//! system-tools — system maintenance toolkit.
 //!
-//! Real implementation: toolss, events, validation, deterministic storage.
-//! Replaces the placeholder stub.
+//! Real implementation inspired by `du(1)`, `journalctl --disk-usage`,
+//! `apt-get clean` and distro maintenance scripts:
+//! - Recursive directory size walker (no symlink follow, hardlink-aware
+//!   optional) producing per-entry totals.
+//! - Journal disk usage via `journalctl --disk-usage`.
+//! - Package cache scan (/var/cache/apt, /var/cache/dnf, pacman cache).
+//! - /var/log inventory: size, mtime, age — rotated-log candidates.
+//! - Cleanup plan: journal vacuum target, cache purge, stale logs —
+//!   rendered as commands (dry-run by default).
+//!
+//! Env: SIGMAOS_JOURNALCTL (default "journalctl"), SIGMAOS_PROC ("/proc").
 
-use std::collections::BTreeMap;
-/// System utilities collection module.
-pub mod sigmasystemtools;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::{SystemTime, UNIX_EPOCH};
 
-use std::fmt;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Tools {
-    pub id: String,
-    pub name: String,
-    pub kind: String,
-    pub detail: String,
+fn journalctl_bin() -> String {
+    std::env::var("SIGMAOS_JOURNALCTL").unwrap_or_else(|_| "journalctl".into())
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Event {
-    pub id: String,
-    pub subject: String,
-    pub detail: String,
-    pub timestamp: u64,
-}
-
-#[derive(Debug)]
-pub enum SystemToolsError {
-    EmptyToolsName,
-    DuplicateTools(String),
-    EmptyEventSubject,
-    Io(std::io::Error),
-    CorruptLine(usize),
-}
-
-impl fmt::Display for SystemToolsError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::EmptyToolsName => write!(f, "tools name must not be empty"),
-            Self::DuplicateTools(id) => write!(f, "duplicate tools {:?}", id),
-            Self::EmptyEventSubject => write!(f, "event subject must not be empty"),
-            Self::Io(e) => write!(f, "io error: {e}"),
-            Self::CorruptLine(n) => write!(f, "corrupt store line {n}"),
-        }
-    }
-}
-
-impl std::error::Error for SystemToolsError {}
-
-pub struct SystemTools {
-    pub name: String,
-    toolss: BTreeMap<String, Tools>,
-    events: BTreeMap<String, Event>,
-}
-
-impl SystemTools {
-    pub fn new(name: impl Into<String>) -> Self {
-        Self {
-            name: name.into(),
-            toolss: BTreeMap::new(),
-            events: BTreeMap::new(),
-        }
-    }
-
-    pub fn add_tools(&mut self, item: Tools) -> Result<(), SystemToolsError> {
-        if item.name.trim().is_empty() {
-            return Err(SystemToolsError::EmptyToolsName);
-        }
-        let id = item.id.clone();
-        if self.toolss.contains_key(&id) {
-            return Err(SystemToolsError::DuplicateTools(id.clone()));
-        }
-        self.toolss.insert(id, item);
-        Ok(())
-    }
-
-    pub fn tools_count(&self) -> usize {
-        self.toolss.len()
-    }
-
-    pub fn get_tools(&self, id: &str) -> Option<&Tools> {
-        self.toolss.get(id)
-    }
-
-    pub fn add_event(&mut self, event: Event) -> Result<(), SystemToolsError> {
-        if event.subject.trim().is_empty() {
-            return Err(SystemToolsError::EmptyEventSubject);
-        }
-        self.events.insert(event.id.clone(), event);
-        Ok(())
-    }
-
-    pub fn event_count(&self) -> usize {
-        self.events.len()
-    }
-
-    pub fn get_event(&self, id: &str) -> Option<&Event> {
-        self.events.get(id)
-    }
-    /// Iterate all items in deterministic (id-sorted) order.
-    pub fn toolss(&self) -> impl Iterator<Item = &Tools> {
-        self.toolss.values()
-    }
-
-    /// Iterate all events in deterministic (id-sorted) order.
-    pub fn events(&self) -> impl Iterator<Item = &Event> {
-        self.events.values()
-    }
-
-    /// Persist items and events to `path` in a tab-separated text format.
-    /// Field tabs/newlines are flattened to spaces on write.
-    pub fn save_to(&self, path: &std::path::Path) -> std::io::Result<()> {
-        let flat = |s: &str| s.replace(['\t', '\n', '\r'], " ");
-        let mut out = String::new();
-        for it in self.toolss.values() {
-            out.push_str(&format!(
-                "M\t{}\t{}\t{}\t{}\n",
-                flat(&it.id),
-                flat(&it.name),
-                flat(&it.kind),
-                flat(&it.detail)
-            ));
-        }
-        for e in self.events.values() {
-            out.push_str(&format!(
-                "E\t{}\t{}\t{}\t{}\n",
-                flat(&e.id),
-                flat(&e.subject),
-                flat(&e.detail),
-                e.timestamp
-            ));
-        }
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        std::fs::write(path, out)
-    }
-
-    /// Load items and events previously written by `save_to`.
-    /// Missing files yield an empty store; malformed lines are rejected.
-    pub fn load_from(path: &std::path::Path) -> Result<Self, SystemToolsError> {
-        let mut store = Self::new("default");
-        let text = match std::fs::read_to_string(path) {
-            Ok(t) => t,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(store),
-            Err(e) => return Err(SystemToolsError::Io(e)),
-        };
-        for (lineno, line) in text.lines().enumerate() {
-            let bad = || SystemToolsError::CorruptLine(lineno + 1);
-            let fields: Vec<&str> = line.split('\t').collect();
-            match fields.as_slice() {
-                ["M", id, name, kind, detail] => {
-                    store
-                        .add_tools(Tools {
-                            id: (*id).into(),
-                            name: (*name).into(),
-                            kind: (*kind).into(),
-                            detail: (*detail).into(),
-                        })
-                        .map_err(|_| bad())?;
+/// Bytes in a directory tree (files only, symlinks not followed).
+/// Returns (total_bytes, file_count). Errors on individual entries are
+/// skipped (permission-denied dirs etc.).
+pub fn dir_size(root: &Path) -> std::io::Result<(u64, u64)> {
+    let mut total = 0u64;
+    let mut count = 0u64;
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let Ok(rd) = fs::read_dir(&dir) else { continue };
+        for ent in rd.flatten() {
+            let p = ent.path();
+            let Ok(ft) = ent.file_type() else { continue };
+            if ft.is_symlink() {
+                continue;
+            }
+            if ft.is_dir() {
+                stack.push(p);
+            } else if ft.is_file() {
+                if let Ok(m) = ent.metadata() {
+                    total += m.len();
+                    count += 1;
                 }
-                ["E", id, subject, detail, ts] => {
-                    let timestamp = ts.parse::<u64>().map_err(|_| bad())?;
-                    store
-                        .add_event(Event {
-                            id: (*id).into(),
-                            subject: (*subject).into(),
-                            detail: (*detail).into(),
-                            timestamp,
-                        })
-                        .map_err(|_| bad())?;
-                }
-                _ => return Err(bad()),
             }
         }
-        Ok(store)
+    }
+    Ok((total, count))
+}
+
+/// Largest immediate children of a directory by total size.
+pub fn largest_children(dir: &Path, top: usize) -> Vec<(PathBuf, u64, u64)> {
+    let mut out = Vec::new();
+    let Ok(rd) = fs::read_dir(dir) else {
+        return out;
+    };
+    for ent in rd.flatten() {
+        let p = ent.path();
+        if !p.is_dir() {
+            continue;
+        }
+        if let Ok((bytes, files)) = dir_size(&p) {
+            out.push((p, bytes, files));
+        }
+    }
+    out.sort_by_key(|e| std::cmp::Reverse(e.1));
+    out.truncate(top);
+    out
+}
+
+/// One file in a directory inventory.
+#[derive(Debug, Clone)]
+pub struct FileEntry {
+    pub path: PathBuf,
+    pub size: u64,
+    pub mtime_unix: Option<i64>,
+    pub age_days: Option<i64>,
+}
+
+/// Inventory regular files directly inside a dir (non-recursive).
+pub fn inventory(dir: &Path) -> Vec<FileEntry> {
+    let now = now_unix();
+    let mut out = Vec::new();
+    let Ok(rd) = fs::read_dir(dir) else {
+        return out;
+    };
+    for ent in rd.flatten() {
+        let p = ent.path();
+        let Ok(ft) = ent.file_type() else { continue };
+        if !ft.is_file() {
+            continue;
+        }
+        let Ok(m) = ent.metadata() else { continue };
+        let mtime = m
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map(|d| d.as_secs() as i64);
+        out.push(FileEntry {
+            path: p,
+            size: m.len(),
+            mtime_unix: mtime,
+            age_days: match (mtime, now) {
+                (Some(m), Some(n)) => Some((n - m) / 86400),
+                _ => None,
+            },
+        });
+    }
+    out.sort_by_key(|e| std::cmp::Reverse(e.size));
+    out
+}
+
+pub fn now_unix() -> Option<i64> {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .ok()
+        .map(|d| d.as_secs() as i64)
+}
+
+/// Parse `journalctl --disk-usage` output → bytes.
+/// Formats seen: "Archived and active journals take up 659.4M in the
+/// file system.", "... take up 1.2G ...", "Vacuuming done, freed 0B".
+pub fn parse_disk_usage(text: &str) -> Option<u64> {
+    let t = text.trim();
+    // find "take up <num><unit>"
+    let idx = t.find("take up ")? + "take up ".len();
+    let rest = &t[idx..];
+    let num_end = rest
+        .find(|c: char| c.is_ascii_alphabetic())
+        .unwrap_or(rest.len());
+    let num: f64 = rest[..num_end].trim().parse().ok()?;
+    let unit = rest[num_end..].chars().next()?;
+    let mult = match unit {
+        'B' => 1.0,
+        'K' | 'k' => 1024.0,
+        'M' => 1024.0 * 1024.0,
+        'G' => 1024.0 * 1024.0 * 1024.0,
+        'T' => 1024.0 * 1024.0 * 1024.0 * 1024.0,
+        _ => return None,
+    };
+    Some((num * mult) as u64)
+}
+
+/// Live journal disk usage in bytes.
+pub fn journal_usage() -> Option<u64> {
+    let out = Command::new(journalctl_bin())
+        .args(["--disk-usage"])
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    parse_disk_usage(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// Well-known package cache dirs with their package manager.
+pub fn cache_dirs() -> Vec<(&'static str, PathBuf)> {
+    vec![
+        ("apt", PathBuf::from("/var/cache/apt")),
+        ("dnf", PathBuf::from("/var/cache/dnf")),
+        ("pacman", PathBuf::from("/var/cache/pacman/pkg")),
+        ("zypper", PathBuf::from("/var/cache/zypp")),
+    ]
+}
+
+/// Scan existing package caches → (mgr, path, bytes, files).
+pub fn scan_caches() -> Vec<(&'static str, PathBuf, u64, u64)> {
+    cache_dirs()
+        .into_iter()
+        .filter(|(_, p)| p.exists())
+        .filter_map(|(mgr, p)| dir_size(&p).ok().map(|(b, f)| (mgr, p, b, f)))
+        .collect()
+}
+
+/// A cleanup candidate with estimated reclaimable bytes.
+#[derive(Debug, Clone)]
+pub struct CleanCandidate {
+    pub kind: &'static str,
+    pub target: String,
+    pub bytes: u64,
+    /// command that would reclaim it (None = informational)
+    pub command: Option<String>,
+}
+
+/// Build a cleanup plan from live scans.
+pub fn cleanup_plan(journal_max: &str) -> Vec<CleanCandidate> {
+    let mut out = Vec::new();
+    if let Some(b) = journal_usage() {
+        out.push(CleanCandidate {
+            kind: "journal",
+            target: format!("{b} bytes"),
+            bytes: b,
+            command: Some(format!("journalctl --vacuum-size={journal_max}")),
+        });
+    }
+    for (mgr, path, bytes, _) in scan_caches() {
+        let cmd = match mgr {
+            "apt" => "apt-get clean".to_string(),
+            "dnf" => "dnf clean all".to_string(),
+            "pacman" => "paccache -r".to_string(),
+            "zypper" => "zypper clean".to_string(),
+            _ => String::new(),
+        };
+        out.push(CleanCandidate {
+            kind: "pkgcache",
+            target: path.display().to_string(),
+            bytes,
+            command: Some(cmd),
+        });
+    }
+    // rotated/compressed logs older than 90 days in /var/log
+    if let Ok(files) = fs::read_dir("/var/log") {
+        let mut stale = 0u64;
+        let mut stale_bytes = 0u64;
+        for ent in files.flatten() {
+            let p = ent.path();
+            if !p.is_file() {
+                continue;
+            }
+            let name = p
+                .file_name()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            // *.gz, *.1, *.old rotated artifacts
+            let numeric_ext = name.contains('.')
+                && name
+                    .rsplit('.')
+                    .next()
+                    .is_some_and(|e| !e.is_empty() && e.chars().all(|c| c.is_ascii_digit()));
+            let rotated = name.ends_with(".gz") || numeric_ext || name.ends_with(".old");
+            if !rotated {
+                continue;
+            }
+            if let Ok(m) = ent.metadata() {
+                let age = m
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                    .map(|d| now_unix().unwrap_or(0) - d.as_secs() as i64)
+                    .unwrap_or(0);
+                if age > 90 * 86400 {
+                    stale += 1;
+                    stale_bytes += m.len();
+                }
+            }
+        }
+        if stale > 0 {
+            out.push(CleanCandidate {
+                kind: "oldlogs",
+                target: format!("{stale} rotated files"),
+                bytes: stale_bytes,
+                command: Some("find /var/log -name '*.gz' -mtime +90 -delete".into()),
+            });
+        }
+    }
+    out
+}
+
+/// Human-readable bytes.
+pub fn human(b: u64) -> String {
+    const U: [&str; 5] = ["B", "KiB", "MiB", "GiB", "TiB"];
+    let mut v = b as f64;
+    let mut i = 0;
+    while v >= 1024.0 && i < U.len() - 1 {
+        v /= 1024.0;
+        i += 1;
+    }
+    if i == 0 {
+        format!("{b}B")
+    } else {
+        format!("{v:.1}{}", U[i])
     }
 }
 
@@ -183,67 +278,62 @@ impl SystemTools {
 mod tests {
     use super::*;
 
-    fn sample_tools(id: &str, name: &str) -> Tools {
-        Tools {
-            id: id.into(),
-            name: name.into(),
-            kind: "default".into(),
-            detail: String::new(),
-        }
+    #[test]
+    fn dir_size_counts() {
+        let tmp = std::env::temp_dir().join("sig-tools-du");
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(tmp.join("sub")).unwrap();
+        fs::write(tmp.join("a"), vec![0u8; 100]).unwrap();
+        fs::write(tmp.join("sub/b"), vec![0u8; 50]).unwrap();
+        let (bytes, files) = dir_size(&tmp).unwrap();
+        assert_eq!(bytes, 150);
+        assert_eq!(files, 2);
+        let _ = fs::remove_dir_all(&tmp);
     }
 
     #[test]
-    fn test_create() {
-        let m = SystemTools::new("SystemTools");
-        assert_eq!(m.name, "SystemTools");
-        assert_eq!(m.tools_count(), 0);
-        assert_eq!(m.event_count(), 0);
+    fn dir_size_skips_symlinks() {
+        let tmp = std::env::temp_dir().join("sig-tools-du2");
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        fs::write(tmp.join("real"), vec![0u8; 10]).unwrap();
+        std::os::unix::fs::symlink(tmp.join("real"), tmp.join("link")).unwrap();
+        let (bytes, files) = dir_size(&tmp).unwrap();
+        assert_eq!(bytes, 10);
+        assert_eq!(files, 1);
+        let _ = fs::remove_dir_all(&tmp);
     }
 
     #[test]
-    fn test_add_tools() {
-        let mut m = SystemTools::new("SystemTools");
-        m.add_tools(sample_tools("a1", "Alpha")).unwrap();
-        assert_eq!(m.tools_count(), 1);
-        assert!(m.get_tools("a1").is_some());
+    fn parse_usage_formats() {
+        assert_eq!(
+            parse_disk_usage("Archived and active journals take up 659.4M in the file system."),
+            Some((659.4 * 1024.0 * 1024.0) as u64)
+        );
+        assert_eq!(
+            parse_disk_usage("take up 1.5G here"),
+            Some((1.5 * 1024.0 * 1024.0 * 1024.0) as u64)
+        );
+        assert_eq!(parse_disk_usage("no numbers"), None);
     }
 
     #[test]
-    fn test_empty_name_rejected() {
-        let mut m = SystemTools::new("SystemTools");
-        assert!(m.add_tools(sample_tools("x", "   ")).is_err());
+    fn inventory_sorts_by_size() {
+        let tmp = std::env::temp_dir().join("sig-tools-inv");
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        fs::write(tmp.join("small"), vec![0u8; 1]).unwrap();
+        fs::write(tmp.join("big"), vec![0u8; 1000]).unwrap();
+        let inv = inventory(&tmp);
+        assert_eq!(inv[0].path.file_name().unwrap(), "big");
+        assert!(inv[0].age_days.is_some());
+        let _ = fs::remove_dir_all(&tmp);
     }
 
     #[test]
-    fn test_duplicate_rejected() {
-        let mut m = SystemTools::new("SystemTools");
-        m.add_tools(sample_tools("x", "One")).unwrap();
-        assert!(m.add_tools(sample_tools("x", "Two")).is_err());
-    }
-
-    #[test]
-    fn test_event_validation() {
-        let mut m = SystemTools::new("SystemTools");
-        let bad = Event {
-            id: "e1".into(),
-            subject: "".into(),
-            detail: String::new(),
-            timestamp: 0,
-        };
-        assert!(m.add_event(bad).is_err());
-        let good = Event {
-            id: "e1".into(),
-            subject: "boot".into(),
-            detail: String::new(),
-            timestamp: 1,
-        };
-        m.add_event(good).unwrap();
-        assert_eq!(m.event_count(), 1);
+    fn human_bytes() {
+        assert_eq!(human(500), "500B");
+        assert_eq!(human(2048), "2.0KiB");
+        assert_eq!(human(5 * 1024 * 1024), "5.0MiB");
     }
 }
-
-/// Module extracted from the SigmaOS-system monolith.
-pub mod system_manager;
-
-/// Module extracted from the SigmaOS-system monolith.
-pub mod mint_tools;

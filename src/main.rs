@@ -1,164 +1,99 @@
-//! SigmaOS-system-tools — CLI over the persistent tools store.
-//!
-//! Commands:
-//!   tools add <id> <name> [kind] [detail]
-//!   tools list
-//!   event add <id> <subject> [detail] [timestamp]
-//!   event list
-//!   stats
-//!
-//! Store location: `--store PATH`, `$SIGMAOS_SYSTEM_TOOLS_STORE`, else
-//! `$XDG_STATE_HOME/sigmaos/system-tools.db`.
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! sigmaos-system-tools — system maintenance toolkit CLI.
 
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::{SystemTime, UNIX_EPOCH};
-
-use system_tools::{Event, SystemTools, Tools};
-
-fn fail(msg: impl std::fmt::Display) -> ExitCode {
-    eprintln!("sigmaos-system-tools: {msg}");
-    ExitCode::FAILURE
-}
+use system_tools as lib;
 
 fn usage() -> ! {
-    eprintln!(
-        "usage: sigmaos-system-tools [--store PATH] <command>\n\
-         \n\
-         commands:\n\
-         \x20 tools add <id> <name> [kind] [detail]\n\
-         \x20 tools list\n\
-         \x20 event add <id> <subject> [detail] [timestamp]\n\
-         \x20 event list\n\
-         \x20 stats"
-    );
+    eprintln!("usage: sigmaos-system-tools <cmd> [args]");
+    eprintln!("  du <path> [top]       recursive size + largest children");
+    eprintln!("  journal               journal disk usage");
+    eprintln!("  caches                package cache sizes");
+    eprintln!("  logs [dir]            largest files in log dir");
+    eprintln!("  clean [max]           cleanup plan (dry-run commands)");
     std::process::exit(2);
-}
-
-fn store_path(args: &[String]) -> Result<(PathBuf, Vec<String>), ExitCode> {
-    let mut path = std::env::var("SIGMAOS_SYSTEM_TOOLS_STORE")
-        .map(PathBuf::from)
-        .ok()
-        .or_else(|| {
-            std::env::var("XDG_STATE_HOME")
-                .ok()
-                .map(|d| PathBuf::from(d).join("sigmaos/system-tools.db"))
-        })
-        .or_else(|| {
-            std::env::var("HOME")
-                .ok()
-                .map(|h| PathBuf::from(h).join(".local/state/sigmaos/system-tools.db"))
-        })
-        .unwrap_or_else(|| PathBuf::from("system-tools.db"));
-    let mut rest = Vec::new();
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        if a == "--store" {
-            match it.next() {
-                Some(p) => path = PathBuf::from(p),
-                None => return Err(fail("--store requires a path")),
-            }
-        } else {
-            rest.push(a.clone());
-        }
-    }
-    Ok((path, rest))
-}
-
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
 }
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.iter().any(|a| a == "--help" || a == "-h") {
+    if args.is_empty() {
         usage();
     }
-    let (path, rest) = match store_path(&args) {
-        Ok(v) => v,
-        Err(code) => return code,
-    };
-    let mut store = match SystemTools::load_from(&path) {
-        Ok(s) => s,
-        Err(e) => return fail(format!("cannot load {}: {e}", path.display())),
-    };
-    let (cmd, rest) = match rest.split_first() {
-        Some((c, sub)) => (c.as_str(), sub),
-        None => usage(),
-    };
-
-    let mut dirty = false;
-    match cmd {
-        "tools" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, name) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(n)) => (i.clone(), n.clone()),
-                    _ => usage(),
-                };
-                let kind = rest.get(3).cloned().unwrap_or_else(|| "default".into());
-                let detail = rest.get(4).cloned().unwrap_or_default();
-                match store.add_tools(Tools {
-                    id,
-                    name,
-                    kind,
-                    detail,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
+    match args[0].as_str() {
+        "du" if args.len() >= 2 => {
+            let root = PathBuf::from(&args[1]);
+            let top: usize = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(10);
+            match lib::dir_size(&root) {
+                Ok((bytes, files)) => {
+                    println!("{}  {} files", lib::human(bytes), files);
+                    for (p, b, f) in lib::largest_children(&root, top) {
+                        println!("{:>10} {:>6} files  {}", lib::human(b), f, p.display());
+                    }
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("error: {e}");
+                    ExitCode::FAILURE
                 }
             }
-            Some("list") => {
-                for it in store.toolss() {
-                    println!("{}\t{}\t{}\t{}", it.id, it.name, it.kind, it.detail);
-                }
+        }
+        "journal" => match lib::journal_usage() {
+            Some(b) => {
+                println!("{}", lib::human(b));
+                ExitCode::SUCCESS
             }
-            _ => usage(),
+            None => {
+                eprintln!("journalctl unavailable or failed");
+                ExitCode::FAILURE
+            }
         },
-        "event" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, subject) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(s)) => (i.clone(), s.clone()),
-                    _ => usage(),
-                };
-                let detail = rest.get(3).cloned().unwrap_or_default();
-                let timestamp = match rest.get(4) {
-                    Some(t) => match t.parse::<u64>() {
-                        Ok(v) => v,
-                        Err(_) => return fail(format!("invalid timestamp: {t}")),
-                    },
-                    None => now(),
-                };
-                match store.add_event(Event {
-                    id,
-                    subject,
-                    detail,
-                    timestamp,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
+        "caches" => {
+            let cs = lib::scan_caches();
+            if cs.is_empty() {
+                println!("no package caches found");
+            }
+            for (mgr, path, bytes, files) in &cs {
+                println!(
+                    "{:<8} {:>10} {:>6} files  {}",
+                    mgr,
+                    lib::human(*bytes),
+                    files,
+                    path.display()
+                );
+            }
+            ExitCode::SUCCESS
+        }
+        "logs" => {
+            let dir = args
+                .get(1)
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from("/var/log"));
+            for e in lib::inventory(&dir).iter().take(20) {
+                println!(
+                    "{:>10} {:>6}d  {}",
+                    lib::human(e.size),
+                    e.age_days.unwrap_or(-1),
+                    e.path.display()
+                );
+            }
+            ExitCode::SUCCESS
+        }
+        "clean" => {
+            let max = args.get(1).map(String::as_str).unwrap_or("100M");
+            let plan = lib::cleanup_plan(max);
+            let mut total = 0u64;
+            for c in &plan {
+                total += c.bytes;
+                println!("{:<8} {:>10}  {}", c.kind, lib::human(c.bytes), c.target);
+                if let Some(cmd) = &c.command {
+                    println!("         → {cmd}");
                 }
             }
-            Some("list") => {
-                for e in store.events() {
-                    println!("{}\t{}\t{}\t{}", e.id, e.subject, e.timestamp, e.detail);
-                }
-            }
-            _ => usage(),
-        },
-        "stats" => {
-            println!("toolss: {}", store.tools_count());
-            println!("events: {}", store.event_count());
+            println!("total reclaimable estimate: {}", lib::human(total));
+            eprintln!("dry-run: commands shown, nothing executed");
+            ExitCode::SUCCESS
         }
         _ => usage(),
     }
-
-    if dirty {
-        if let Err(e) = store.save_to(&path) {
-            return fail(format!("cannot save {}: {e}", path.display()));
-        }
-    }
-    ExitCode::SUCCESS
 }
