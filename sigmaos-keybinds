@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-or-later
 # sigmaos-keybinds — Interactive Keybinding Cheatsheet for Hyprland
 # Pops up a search-as-you-type Rofi or terminal window showing all shortcuts.
 

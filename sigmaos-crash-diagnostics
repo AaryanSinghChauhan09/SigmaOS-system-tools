@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-or-later
 # sigmaos-crash-diagnostics — Crash-to-Agent Diagnostics Daemon
 # Monitors systemd-coredump and passes stack traces to your default coding agent.
 #

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-or-later
 # sigmaos-agent-usage — AI Coding Subscription & Limit Tracker
 # Formats subscription balance, daily token limits, and model breakdown
 # for Waybar and Quickshell top-bar modules.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-or-later
 # sigmaos-agent — Universal Coding Agent Launcher & Switcher (Omarchy 4+ Parity)
 # Lazy-loads and dispatches commands to developer coding agents:
 # claude, codex, opencode, agy, copilot, crush, grok, pi, omp, ori

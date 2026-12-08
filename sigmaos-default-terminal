@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-or-later
 # sigmaos-default-terminal — Default Terminal Switcher
 # Switch between Foot (default), Alacritty, Ghostty, or Kitty.
 #

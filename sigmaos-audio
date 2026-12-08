@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-or-later
 # sigmaos-audio — SigmaOS PipeWire Audio & Output Controller
 # Provides ergonomic CLI management for volume, sinks, sources, and profiles.
 #

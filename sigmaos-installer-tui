@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-or-later
 # sigmaos-installer-tui — Interactive Guided Installation Wizard for SigmaOS
 # Provides a menu-driven terminal UI (Whiptail/Dialog/ANSI fallback) for live media installations.
 # Employs strict defensive safety: active root drive protection, lockfile, and dry-run preview.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-or-later
 # sigmaos-screenrecord — Screen Recording Daemon & Controller for Hyprland
 # Supports full-screen and region recording, PipeWire audio capture, and Waybar toggle.
 #
