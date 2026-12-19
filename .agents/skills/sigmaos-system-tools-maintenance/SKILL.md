@@ -1,6 +1,6 @@
 ---
 name: sigmaos-system-tools-maintenance
-description: Maintain SigmaOS-system-tools (system): System tools component for SigmaOS
+description: "Maintain SigmaOS-system-tools (system): System tools component for SigmaOS"
 ---
 
 # SigmaOS-system-tools Maintenance & Parity Skill
