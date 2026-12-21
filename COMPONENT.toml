@@ -7,7 +7,7 @@ description = "system-tools — system maintenance toolkit"
 upstream = []
 
 [contract]
-provides = ["component"]
+provides = ["sigmaos-system-tools"]
 depends_on = ["SigmaOS-system"]
 
 [maturity]
