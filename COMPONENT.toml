@@ -3,7 +3,7 @@ name = "SigmaOS-system-tools"
 tier = 2
 stability = "beta"
 language = "rust"
-description = "System tools component for SigmaOS"
+description = "system-tools — system maintenance toolkit"
 upstream = []
 
 [contract]
