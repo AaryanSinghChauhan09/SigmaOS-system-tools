@@ -8,16 +8,16 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-system-tools
 - **Description:** System tools component for SigmaOS
-- **Implementation:** Rust crate — 2 source file(s), ~440 LOC
+- **Implementation:** Rust crate — 2 source file(s), ~440 LOC + shell tool(s): `sigmaos-installer-tui`, `sigmaos-default-browser`, `sigmaos-settings`, `sigmaos-capture-screenshot`
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 3
-- **Last commit:** docs: fix AGENTS.md title component name (2026-12-20)
-- **Working tree:** clean
+- **Last commit:** docs(wiki): remove stray .bak migration artifacts (2026-12-20)
+- **Working tree:** 1 uncommitted change(s)
 
 ## Connection status
 
 - **Origin:** https://github.com/AaryanSinghChauhan09/SigmaOS-system-tools.git
-- **Unpushed commits:** 0
+- **Unpushed commits:** 1
 - **Registry:** declared in COMPONENTS.toml
 - **Interconnect:** `tools-sigmaos.sh` present
 - **Provides:** component
