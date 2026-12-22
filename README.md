@@ -1,6 +1,6 @@
 # SigmaOS-system-tools
 
-- **Description:** System tools component for SigmaOS
+- **Description:** system-tools — system maintenance toolkit
 - **Language:** rust · **Maturity:** Implemented
 - **Implementation:** Rust crate — 2 source file(s), ~440 non-empty LOC + shell tool(s): `sigmaos-agent`, `sigmaos-agent-usage`, `sigmaos-audio`, `sigmaos-bar`
 - **Tests:** `tests/` present
