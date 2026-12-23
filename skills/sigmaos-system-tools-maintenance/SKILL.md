@@ -20,7 +20,7 @@ Use this skill whenever modifying `SigmaOS-system-tools` code, tests, manifests,
 | **Language** | shell |
 | **License** | GPL-3.0-or-later |
 | **Tier** | Tier 2 |
-| **Provides** | "sigmaos-tools", "snapshot", "update", "provisioning", "sigmasystemtools" |
+| **Provides** | "sigmaos-system-tools" |
 | **Depends on** | "SigmaOS-system" |
 
 ## 2. Current Status
