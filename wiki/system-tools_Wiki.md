@@ -1,6 +1,6 @@
 # SigmaOS-system-tools Component Wiki
 
-system-tools — system maintenance toolkit
+System maintenance toolkit
 
 ## Component contract
 

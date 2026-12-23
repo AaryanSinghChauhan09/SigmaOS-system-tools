@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** system-tools — system maintenance toolkit
+- **Description:** System maintenance toolkit
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-system-tools` · Version `0.1.0` · Kind `system_core` · Category `System Services`
 - **Declared Maturity:** `Implemented` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** Yes

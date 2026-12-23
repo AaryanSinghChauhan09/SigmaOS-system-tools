@@ -3,7 +3,7 @@ name = "SigmaOS-system-tools"
 tier = 2
 stability = "beta"
 language = "rust"
-description = "system-tools — system maintenance toolkit"
+description = "System maintenance toolkit"
 license = "GPL-3.0-or-later"
 upstream = []
 
