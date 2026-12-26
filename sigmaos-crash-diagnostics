@@ -38,14 +38,15 @@ case "$cmd" in
 
   send-to-agent)
     info "Extracting latest coredump stack trace for automated AI agent diagnosis..."
-    local trace="No coredumps recorded."
+    trace="No coredumps recorded."
     if command -v coredumpctl &>/dev/null; then
       trace=$(coredumpctl info 2>/dev/null | head -60 || echo "")
     fi
     echo -e "\n${BOLD}Crash Summary:${RESET}\n$trace\n"
-    local agent="claude"
-    if [ -x "$SCRIPT_DIR/sigmaos-agent" ]; then
-      agent=$("$SCRIPT_DIR/sigmaos-agent" default)
+    agent="claude"
+    script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    if [ -x "$script_dir/sigmaos-agent" ]; then
+      agent=$("$script_dir/sigmaos-agent" default 2>/dev/null || echo "claude")
     fi
     info "Routing diagnostics to active agent: ${BOLD}$agent${RESET}"
     ;;
