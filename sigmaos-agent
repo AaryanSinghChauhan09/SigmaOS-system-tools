@@ -49,8 +49,51 @@ set_default_agent() {
 cmd="${1:-run}"
 shift 2>/dev/null || true
 
+json_escape() {
+  printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
+has_json_flag() {
+  local a
+  for a in "$@"; do [ "$a" = "--json" ] && return 0; done
+  return 1
+}
+
+usage() {
+  cat <<'EOF'
+Usage: sigmaos-agent <command> [options]
+
+Commands:
+  list [--json]       List supported coding agents and install state
+  default [name]      Show or set the default coding agent
+  run [name] [args]   Launch an agent (default agent if name omitted)
+  menu                Interactive agent picker (Rofi)
+  -h, --help          Show this help
+EOF
+}
+
 case "$cmd" in
+  -h|--help|help)
+    usage
+    exit 0
+    ;;
+
   list)
+    if has_json_flag "$@"; then
+      def=$(get_default_agent)
+      agents_json=""
+      for entry in "${AGENTS[@]}"; do
+        name="${entry%%:*}"
+        desc="${entry#*:}"
+        installed=false
+        command -v "$name" &>/dev/null && installed=true
+        is_default=false
+        [ "$name" = "$def" ] && is_default=true
+        agents_json="${agents_json:+${agents_json},}{\"name\":\"$(json_escape "$name")\",\"description\":\"$(json_escape "$desc")\",\"installed\":$installed,\"default\":$is_default}"
+      done
+      printf '{"default":"%s","agents":[%s]}\n' "$(json_escape "$def")" "$agents_json"
+      exit 0
+    fi
     echo -e "\n${BOLD}${CYAN}  SigmaOS Supported Coding Agents (Omarchy 4+ Parity)${RESET}\n"
     def=$(get_default_agent)
     for entry in "${AGENTS[@]}"; do
@@ -70,8 +113,15 @@ case "$cmd" in
     ;;
 
   default)
-    if [ -n "${1:-}" ]; then
-      set_default_agent "$1"
+    json=0; name=""
+    for a in "$@"; do
+      if [ "$a" = "--json" ]; then json=1; else name="$a"; fi
+    done
+    if [ -n "$name" ]; then
+      set_default_agent "$name"
+      [ "$json" = 1 ] && printf '{"default":"%s","set":true}\n' "$(json_escape "$name")"
+    elif [ "$json" = 1 ]; then
+      printf '{"default":"%s"}\n' "$(json_escape "$(get_default_agent)")"
     else
       echo "$(get_default_agent)"
     fi
@@ -108,7 +158,8 @@ case "$cmd" in
     ;;
 
   *)
-    echo "Usage: sigmaos-agent [list|default|run|menu]"
+    err "Unknown command: $cmd"
+    usage >&2
     exit 1
     ;;
 esac
