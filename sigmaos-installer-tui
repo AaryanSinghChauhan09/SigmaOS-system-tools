@@ -89,7 +89,7 @@ main_wizard() {
   if [ -n "$active_root" ]; then
     local active_disk
     active_disk=$(lsblk -no PKNAME "$active_root" 2>/dev/null || true)
-    if [ -n "$active_disk" ] && [[ "$target_disk" =~ "$active_disk" ]]; then
+    if [ -n "$active_disk" ] && [[ "$target_disk" == *"$active_disk"* ]]; then
       msgbox "CRITICAL ERROR: Target $target_disk is the active running host drive!\nRefusing to partition active system."
       exit 1
     fi

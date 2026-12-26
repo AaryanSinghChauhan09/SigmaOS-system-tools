@@ -79,7 +79,8 @@ apply_wallpaper() {
     local wp="$1"
     if set_bg_swww "${wp}" || set_bg_hyprpaper "${wp}" || set_bg_desktop "${wp}"; then
         echo "${wp}" > "${BG_STATE_FILE}"
-        local reloader="$(dirname "${BASH_SOURCE[0]}")/sigmaos-theme-reload"
+        local reloader
+        reloader="$(dirname "${BASH_SOURCE[0]}")/sigmaos-theme-reload"
         if [ -x "${reloader}" ]; then
             bash "${reloader}" 2>/dev/null || true
         fi

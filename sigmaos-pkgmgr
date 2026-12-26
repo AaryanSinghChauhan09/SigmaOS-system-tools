@@ -177,7 +177,8 @@ pkg_orphans() {
     echo ""
     read -r -p "Remove all orphans? [y/N] " confirm
     if [[ "${confirm,,}" == "y" ]]; then
-      pm -Rs $(pm -Qdtq)
+      mapfile -t orphan_pkgs < <(pm -Qdtq)
+      pm -Rs "${orphan_pkgs[@]}"
       success "Orphans removed"
     fi
   fi
