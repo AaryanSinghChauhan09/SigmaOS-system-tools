@@ -11,14 +11,16 @@ mkdir -p "${WEATHER_STATE_DIR}"
 
 case "${1:-}" in
   --set)
-    local city="$2"
-    local coords="$3"
+    city="${2:-}"
+    coords="${3:-}"
     if [ -z "${city}" ] || [ -z "${coords}" ]; then
       echo "Usage: sigmaos-weather-location --set <city> <lat,lon>" >&2
       exit 1
     fi
+    city_json=$(printf '%s' "$city" | sed 's/\\/\\\\/g; s/"/\\"/g')
+    coords_json=$(printf '%s' "$coords" | sed 's/\\/\\\\/g; s/"/\\"/g')
     cat > "${WEATHER_FILE}" <<EOF
-{"city": "${city}", "coordinates": "${coords}", "updated": "$(date -u +%s)"}
+{"city": "${city_json}", "coordinates": "${coords_json}", "updated": "$(date -u +%s)"}
 EOF
     echo "Weather location set to ${city} (${coords})"
     ;;
