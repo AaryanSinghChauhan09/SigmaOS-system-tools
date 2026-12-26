@@ -59,15 +59,58 @@ set_editor() {
   echo -e "${CYAN}[editor]${RESET} Persisted to $ENV_FILE and $STATE_FILE"
 }
 
+json_escape() {
+  printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
+has_json_flag() {
+  local a
+  for a in "$@"; do [ "$a" = "--json" ] && return 0; done
+  return 1
+}
+
 cmd="${1:-get}"
 shift 2>/dev/null || true
 
 case "$cmd" in
+  -h|--help|help)
+    cat <<'EOF'
+Usage: sigmaos-default-editor <command> [options]
+
+Commands:
+  get [--json]        Show current default editor
+  list [--json]       List supported editors and install state
+  set <editor>        Set default editor (nvim|code|cursor|zed|subl|helix|vim|emacs)
+  menu                Interactive picker (Rofi)
+  -h, --help          Show this help
+EOF
+    exit 0
+    ;;
+
   get|current)
-    get_editor
+    if has_json_flag "$@"; then
+      printf '{"editor":"%s"}\n' "$(json_escape "$(get_editor)")"
+    else
+      get_editor
+    fi
     ;;
 
   list)
+    if has_json_flag "$@"; then
+      current=$(get_editor)
+      eds_json=""
+      for item in "${EDITORS[@]}"; do
+        name="${item%%:*}"
+        desc="${item#*:}"
+        installed=false
+        command -v "$name" &>/dev/null && installed=true
+        active=false
+        [ "$name" = "$current" ] && active=true
+        eds_json="${eds_json:+${eds_json},}{\"name\":\"$(json_escape "$name")\",\"description\":\"$(json_escape "$desc")\",\"installed\":$installed,\"active\":$active}"
+      done
+      printf '{"editor":"%s","editors":[%s]}\n' "$(json_escape "$current")" "$eds_json"
+      exit 0
+    fi
     echo -e "\n${BOLD}${CYAN}  SigmaOS Supported Editors${RESET}\n"
     current=$(get_editor)
     for item in "${EDITORS[@]}"; do

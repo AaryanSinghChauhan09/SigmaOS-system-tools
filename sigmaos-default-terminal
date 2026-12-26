@@ -54,15 +54,58 @@ set_terminal() {
   echo -e "${CYAN}[terminal]${RESET} Persisted to $ENV_FILE and $STATE_FILE"
 }
 
+json_escape() {
+  printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
+has_json_flag() {
+  local a
+  for a in "$@"; do [ "$a" = "--json" ] && return 0; done
+  return 1
+}
+
 cmd="${1:-get}"
 shift 2>/dev/null || true
 
 case "$cmd" in
+  -h|--help|help)
+    cat <<'EOF'
+Usage: sigmaos-default-terminal <command> [options]
+
+Commands:
+  get [--json]        Show current default terminal
+  list [--json]       List supported terminals and install state
+  set <terminal>      Set default terminal (foot|alacritty|ghostty|kitty)
+  menu                Interactive picker (Rofi)
+  -h, --help          Show this help
+EOF
+    exit 0
+    ;;
+
   get|current)
-    get_terminal
+    if has_json_flag "$@"; then
+      printf '{"terminal":"%s"}\n' "$(json_escape "$(get_terminal)")"
+    else
+      get_terminal
+    fi
     ;;
 
   list)
+    if has_json_flag "$@"; then
+      current=$(get_terminal)
+      terms_json=""
+      for item in "${TERMINALS[@]}"; do
+        name="${item%%:*}"
+        desc="${item#*:}"
+        installed=false
+        command -v "$name" &>/dev/null && installed=true
+        active=false
+        [ "$name" = "$current" ] && active=true
+        terms_json="${terms_json:+${terms_json},}{\"name\":\"$(json_escape "$name")\",\"description\":\"$(json_escape "$desc")\",\"installed\":$installed,\"active\":$active}"
+      done
+      printf '{"terminal":"%s","terminals":[%s]}\n' "$(json_escape "$current")" "$terms_json"
+      exit 0
+    fi
     echo -e "\n${BOLD}${CYAN}  SigmaOS Supported Terminals${RESET}\n"
     current=$(get_terminal)
     for item in "${TERMINALS[@]}"; do
