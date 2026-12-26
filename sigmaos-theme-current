@@ -12,6 +12,13 @@ else
   theme="sigmaos"
 fi
 
+case "${1:-}" in
+  -h|--help)
+    echo "Usage: sigmaos-theme-current [--json]"
+    exit 0
+    ;;
+esac
+
 if [ "${1:-}" = "--json" ]; then
   printf '{"theme":"%s"}\n' "$theme"
 else

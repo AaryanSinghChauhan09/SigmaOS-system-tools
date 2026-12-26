@@ -19,6 +19,13 @@ else
   version="1.0.0-alpha.1"
 fi
 
+case "${1:-}" in
+  -h|--help)
+    echo "Usage: sigmaos-version [--json]"
+    exit 0
+    ;;
+esac
+
 if [ "${1:-}" = "--json" ]; then
   printf '{"version":"%s"}\n' "$version"
 else

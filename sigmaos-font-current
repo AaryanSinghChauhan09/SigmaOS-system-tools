@@ -12,6 +12,13 @@ else
   font="JetBrainsMono Nerd Font"
 fi
 
+case "${1:-}" in
+  -h|--help)
+    echo "Usage: sigmaos-font-current [--json]"
+    exit 0
+    ;;
+esac
+
 if [ "${1:-}" = "--json" ]; then
   printf '{"font":"%s"}\n' "$font"
 else

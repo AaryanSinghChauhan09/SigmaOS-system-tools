@@ -12,6 +12,13 @@ else
   bg="sigmaos-default"
 fi
 
+case "${1:-}" in
+  -h|--help)
+    echo "Usage: sigmaos-theme-bg-current [--json]"
+    exit 0
+    ;;
+esac
+
 if [ "${1:-}" = "--json" ]; then
   printf '{"background":"%s"}\n' "$bg"
 else
