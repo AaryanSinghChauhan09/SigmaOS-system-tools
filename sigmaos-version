@@ -10,11 +10,17 @@ ROOT_DIR="$(dirname "$SCRIPT_DIR")"
 SIGMAOS_PATH="${SIGMAOS_PATH:-$ROOT_DIR}"
 
 if [ -f "${SIGMAOS_PATH}/version" ]; then
-  cat "${SIGMAOS_PATH}/version"
+  version="$(cat "${SIGMAOS_PATH}/version")"
 elif [ -f "${ROOT_DIR}/version" ]; then
-  cat "${ROOT_DIR}/version"
+  version="$(cat "${ROOT_DIR}/version")"
 elif [ -f "/usr/share/sigmaos/version" ]; then
-  cat "/usr/share/sigmaos/version"
+  version="$(cat "/usr/share/sigmaos/version")"
 else
-  echo "1.0.0-alpha.1"
+  version="1.0.0-alpha.1"
+fi
+
+if [ "${1:-}" = "--json" ]; then
+  printf '{"version":"%s"}\n' "$version"
+else
+  echo "$version"
 fi

@@ -7,7 +7,13 @@ set -euo pipefail
 THEME_STATE_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/sigmaos/theme"
 
 if [ -f "${THEME_STATE_FILE}" ]; then
-  cat "${THEME_STATE_FILE}"
+  theme="$(cat "${THEME_STATE_FILE}")"
 else
-  echo "sigmaos"
+  theme="sigmaos"
+fi
+
+if [ "${1:-}" = "--json" ]; then
+  printf '{"theme":"%s"}\n' "$theme"
+else
+  echo "$theme"
 fi

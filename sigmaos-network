@@ -19,8 +19,8 @@ usage() {
 sigmaos-network — SigmaOS Network Manager
 
 USAGE
-  sigmaos-network status            Show connection status and IP addresses
-  sigmaos-network wifi list         Scan and list nearby WiFi networks
+  sigmaos-network status [--json]   Show connection status and IP addresses
+  sigmaos-network wifi list [--json]  Scan and list nearby WiFi networks
   sigmaos-network wifi connect <SSID> [password]
   sigmaos-network wifi disconnect
   sigmaos-network wifi off          Disable WiFi radio
@@ -36,6 +36,10 @@ USAGE
 EOF
 }
 
+json_escape() {
+  printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
 need_nmcli() {
   if ! command -v nmcli &>/dev/null; then
     err "nmcli not found. Install: pacman -S networkmanager && systemctl enable --now NetworkManager"
@@ -49,6 +53,41 @@ shift 2>/dev/null || true
 case "$cmd" in
   status)
     need_nmcli
+    json=0
+    for a in "$@"; do [ "$a" = "--json" ] && json=1; done
+    if [ "$json" = 1 ]; then
+      nmcli_gen=$(nmcli -t -f STATE,CONNECTIVITY general)
+      state=$(echo "$nmcli_gen" | cut -d: -f1)
+      connectivity=$(echo "$nmcli_gen" | cut -d: -f2)
+      devices_json=$(nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device | python3 -c '
+import sys, json
+devices = []
+for line in sys.stdin:
+    parts, cur, i = [], "", 0
+    s = line.rstrip("\n")
+    while i < len(s):
+        c = s[i]
+        if c == "\\" and i + 1 < len(s):
+            cur += s[i + 1]; i += 2
+        elif c == ":":
+            parts.append(cur); cur = ""; i += 1
+        else:
+            cur += c; i += 1
+    parts.append(cur)
+    if parts[0]:
+        devices.append({"device": parts[0], "type": parts[1] if len(parts) > 1 else "",
+                        "state": parts[2] if len(parts) > 2 else "",
+                        "connection": parts[3] if len(parts) > 3 else ""})
+print(json.dumps(devices, separators=(",", ":")))')
+      addrs_json=""
+      for iface in $(ip -o link show | awk -F': ' '{print $2}' | grep -v lo); do
+        local_ip=$(ip -4 addr show "$iface" 2>/dev/null | awk '/inet /{print $2}' | head -1)
+        [ -n "$local_ip" ] && addrs_json="${addrs_json:+${addrs_json},}\"$(json_escape "$iface")\":\"$(json_escape "$local_ip")\""
+      done
+      printf '{"state":"%s","connectivity":"%s","devices":%s,"addresses":{%s}}\n' \
+        "$(json_escape "$state")" "$(json_escape "$connectivity")" "$devices_json" "$addrs_json"
+      exit 0
+    fi
     echo -e "\n${BOLD}${CYAN}  Network Status${RESET}\n"
     nmcli -c yes general status
     echo ""
@@ -68,8 +107,37 @@ case "$cmd" in
     shift 2>/dev/null || true
     case "$subcmd" in
       list|scan)
-        info "Scanning for WiFi networks..."
-        nmcli -c yes device wifi list --rescan yes
+        json=0
+        for a in "$@"; do [ "$a" = "--json" ] && json=1; done
+        if [ "$json" = 1 ]; then
+          nets_json=$(nmcli -t -f IN-USE,SSID,BSSID,CHAN,FREQ,SIGNAL,SECURITY device wifi list --rescan yes | python3 -c '
+import sys, json
+nets = []
+for line in sys.stdin:
+    parts, cur, i = [], "", 0
+    s = line.rstrip("\n")
+    while i < len(s):
+        c = s[i]
+        if c == "\\" and i + 1 < len(s):
+            cur += s[i + 1]; i += 2
+        elif c == ":":
+            parts.append(cur); cur = ""; i += 1
+        else:
+            cur += c; i += 1
+    parts.append(cur)
+    if len(parts) > 1 and parts[1]:
+        nets.append({"ssid": parts[1], "bssid": parts[2] if len(parts) > 2 else "",
+                     "channel": int(parts[3]) if len(parts) > 3 and parts[3].isdigit() else 0,
+                     "frequency_mhz": int(parts[4].split()[0]) if len(parts) > 4 and parts[4].split()[:1] and parts[4].split()[0].isdigit() else 0,
+                     "signal": int(parts[5]) if len(parts) > 5 and parts[5].isdigit() else 0,
+                     "security": parts[6] if len(parts) > 6 else "",
+                     "in_use": parts[0] == "*"})
+print(json.dumps(nets, separators=(",", ":")))')
+          printf '{"networks":%s}\n' "$nets_json"
+        else
+          info "Scanning for WiFi networks..."
+          nmcli -c yes device wifi list --rescan yes
+        fi
         ;;
       connect)
         SSID="${1:-}"

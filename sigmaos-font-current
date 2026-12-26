@@ -7,7 +7,13 @@ set -euo pipefail
 FONT_STATE_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/sigmaos/font"
 
 if [ -f "${FONT_STATE_FILE}" ]; then
-  cat "${FONT_STATE_FILE}"
+  font="$(cat "${FONT_STATE_FILE}")"
 else
-  echo "JetBrainsMono Nerd Font"
+  font="JetBrainsMono Nerd Font"
+fi
+
+if [ "${1:-}" = "--json" ]; then
+  printf '{"font":"%s"}\n' "$font"
+else
+  echo "$font"
 fi
