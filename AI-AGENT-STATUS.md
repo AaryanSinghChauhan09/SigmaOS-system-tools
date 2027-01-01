@@ -11,12 +11,12 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 - **Implementation:** Rust — 3 source file(s), ~469 LOC + 1 shell script(s), ~78 LOC + shell tool(s): `sigmaos-installer-tui`, `sigmaos-default-browser`, `sigmaos-settings`, `sigmaos-capture-screenshot`
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 3
-- **Last commit:** docs: strip name-prefix from component description (2026-12-23)
-- **Working tree:** 1 uncommitted change(s)
+- **Last commit:** docs(wiki): add _Sidebar.md navigation generated from wiki pages (2027-01-01)
+- **Working tree:** clean
 
 ## Connection status
 
-- **Origin:** https://github.com/AaryanSinghChauhan09/SigmaOS-system-tools.git
+- **Origin:** https://github.com/AaryanSinghChauhan09/SigmaOS-system-tools
 - **Unpushed commits:** 0
 - **Registry:** declared in COMPONENTS.toml
 - **Interconnect:** `tools-sigmaos.sh` present
