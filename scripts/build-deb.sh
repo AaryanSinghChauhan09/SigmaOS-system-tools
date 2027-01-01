@@ -89,7 +89,7 @@ Section: utils
 Priority: optional
 Depends: libc6
 Description: System maintenance toolkit
- System maintenance toolkit
+ SigmaOS component: System maintenance toolkit
 CTL
 
 PKG_DESC="$(sed -n 's/^Description: //p' "${STAGE}/DEBIAN/control" | head -1)"
