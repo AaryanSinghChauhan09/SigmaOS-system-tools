@@ -1,6 +1,7 @@
 ## SigmaOS-system-tools
 
 - [Home](Home.md)
+- [Development-Plan](Development-Plan.md) — SigmaOS-system-tools — Development Plan
 - [Regression-matrix](Regression-matrix.md) — SigmaOS-SigmaOS-system-tools — Regression Matrix
 - [SIGMAOS-SYSTEM-TOOLS_Wiki](SIGMAOS-SYSTEM-TOOLS_Wiki.md) — SigmaOS-SigmaOS-system-tools Component Wiki
 - [system-tools_Wiki](system-tools_Wiki.md) — SigmaOS-system-tools Component Wiki
