@@ -61,7 +61,7 @@ trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "${STAGE}/DEBIAN" \
          "${STAGE}/usr/bin" \
          "${STAGE}/usr/share/doc/sigmaos-system-tools"
-install -m 755 "target/${TARGET_SUBDIR}${PROFILE}/SigmaOS-system-tools" \
+install -m 755 "target/${TARGET_SUBDIR}${PROFILE}/SigmaOS_system_tools" \
         "${STAGE}/usr/bin/sigmaos-system-tools"
 install -m 644 debian/copyright \
         "${STAGE}/usr/share/doc/sigmaos-system-tools/copyright"
